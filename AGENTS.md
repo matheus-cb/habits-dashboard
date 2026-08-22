@@ -34,6 +34,16 @@ Cada uma tem teste em `tests/` que cita o número no nome, e o gate exige isso.
 | **INV-21** | **401** derruba a sessão e leva ao login; **403** e **409** não | `src/lib/api/client.ts` + `src/lib/api/session.ts` |
 | **INV-22** | **409** no check-in é duplicata, não erro para o usuário — e a lista é recarregada | `src/hooks/useHabits.ts` → `checkin` |
 
+### Herdadas com faceta local — também verificadas aqui
+
+Regra da API que tem um lado deste cliente, e esse lado **tem teste aqui**. O gate
+as exige como as próprias — foi por elas terem ficado de fora que apagar o teste
+`INV-11` não era notado por ninguém.
+
+| # | Regra da API | O que se verifica aqui |
+|---|---|---|
+| **INV-11** | Senha nunca sai do service para a resposta | a senha não vai para storage nenhum |
+
 ### Herdadas da API — contexto, não cobertura
 
 Citadas porque o comportamento daqui depende delas. Os testes estão em
@@ -43,7 +53,6 @@ delas aqui seria duplicar cobertura e mentir sobre onde a garantia mora.
 | # | Regra da API | Por que importa aqui |
 |---|---|---|
 | **INV-01** | Um check-in por hábito por dia, garantido pelo banco | é a origem do **409** que INV-22 trata |
-| **INV-11** | Senha nunca sai do service para a resposta | há um teste `INV-11` aqui, do lado do cliente: a senha não vai para storage nenhum |
 | **INV-19** | A proposta de reagendamento é sugestão, não autorização | quando houver tela de insights, é o que ela precisa respeitar |
 
 Três decisões que sustentam essas regras e não são óbvias no código:
@@ -96,6 +105,12 @@ Registrada aqui para não ser confundida com descuido:
 - Cada invariante tocada tem teste que cita o número no nome.
 - Toda invariante tem também um teste **adversário**: um que tenta violá-la e
   exige que seja barrada. Teste de caminho feliz não prova fronteira.
+- **Verificação nova tem caso vizinho.** Depois de escrever um gate, uma trava ou
+  um guarda, construa o caso que ele **deveria** pegar e veja-o pegar — não o caso
+  que motivou escrevê-lo, que já passa por construção. "Toda invariante tem teste
+  adversário" vale para os gates também, e é onde ninguém pensa em aplicar: gate
+  não é código de produção. Nove defeitos desta safra eram verificações que
+  funcionavam no caso de origem e olhavam para a metade errada.
 - `tsc -b --noEmit`, `lint` e `test` passam. Lint com **zero erros**.
 - Contrato novo com a API entra na tabela acima, com o arquivo onde vive.
 
