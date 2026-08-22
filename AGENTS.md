@@ -24,11 +24,27 @@ estão as que vivem aqui.
 Regras numeradas e testáveis. Use o número no nome do teste e na mensagem de
 commit — assim cada regra tem um teste apontável, em vez de "temos testes".
 
+### Próprias — verificadas aqui
+
+Cada uma tem teste em `tests/` que cita o número no nome, e o gate exige isso.
+
 | # | Regra | Onde vive |
 |---|---|---|
 | **INV-20** | O token vive em **exatamente um** storage por vez: gravar em um remove do outro | `src/lib/api/auth.ts` → `saveToken` |
 | **INV-21** | **401** derruba a sessão e leva ao login; **403** e **409** não | `src/lib/api/client.ts` + `src/lib/api/session.ts` |
 | **INV-22** | **409** no check-in é duplicata, não erro para o usuário — e a lista é recarregada | `src/hooks/useHabits.ts` → `checkin` |
+
+### Herdadas da API — contexto, não cobertura
+
+Citadas porque o comportamento daqui depende delas. Os testes estão em
+`habits-api`, e o gate deste repositório as exclui de propósito: exigir teste
+delas aqui seria duplicar cobertura e mentir sobre onde a garantia mora.
+
+| # | Regra da API | Por que importa aqui |
+|---|---|---|
+| **INV-01** | Um check-in por hábito por dia, garantido pelo banco | é a origem do **409** que INV-22 trata |
+| **INV-11** | Senha nunca sai do service para a resposta | há um teste `INV-11` aqui, do lado do cliente: a senha não vai para storage nenhum |
+| **INV-19** | A proposta de reagendamento é sugestão, não autorização | quando houver tela de insights, é o que ela precisa respeitar |
 
 Três decisões que sustentam essas regras e não são óbvias no código:
 
