@@ -77,7 +77,7 @@ Uma camada só: este repositório não tem dependência externa para testar. A A
 não precisa estar de pé — os testes dublam `fetch`.
 
 ```bash
-npm ci
+npm ci                  # ou `npm ci --dry-run` para só validar peers
 npx tsc -b --noEmit      # `npm run build` roda tsc; isto separa tipo de bundle
 npm run lint
 npm test                 # Vitest + jsdom
