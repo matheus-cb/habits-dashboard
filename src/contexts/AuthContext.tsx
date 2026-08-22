@@ -1,6 +1,9 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { authApi } from '@/lib/api/auth';
+import { onUnauthorized } from '@/lib/api/session';
 import type { User, LoginCredentials, RegisterCredentials } from '@/types';
+import { mensagemDeErro } from '@/lib/errors';
 
 interface AuthContextType {
   user: User | null;
@@ -28,11 +31,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // INV-21: qualquer 401 vindo da API derruba a sessão.
+  //
+  // Zerar `user` já é o redirecionamento: o `App` renderiza a `LoginPage` para
+  // qualquer rota quando não há usuário. Não há chamada de navegação aqui de
+  // propósito — duas fontes de verdade para "está logado?" divergiriam.
+  useEffect(() => {
+    return onUnauthorized(() => {
+      authApi.removeToken();
+      setUser(null);
+      setError(null);
+    });
+  }, []);
+
   async function loadUser() {
     try {
       const userData = await authApi.getProfile();
       setUser(userData);
-    } catch (err) {
+    } catch {
+      // Token inválido ou expirado no carregamento inicial: limpa e segue como
+      // anônimo. A mensagem não interessa aqui — a pessoa vê a tela de login.
       authApi.removeToken();
       setUser(null);
     } finally {
@@ -57,8 +75,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authApi.saveToken(accessToken, rememberMe);
       setUser(user);
       return true;
-    } catch (err: any) {
-      setError(translateError(err.message) || 'Erro ao fazer login');
+    } catch (err: unknown) {
+      setError(translateError(mensagemDeErro(err, 'Erro ao fazer login')));
       return false;
     }
   }
@@ -70,8 +88,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authApi.saveToken(accessToken);
       setUser(user);
       return true;
-    } catch (err: any) {
-      setError(translateError(err.message) || 'Erro ao registrar');
+    } catch (err: unknown) {
+      setError(translateError(mensagemDeErro(err, 'Erro ao registrar')));
       return false;
     }
   }
@@ -98,6 +116,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// O hook mora junto do Provider de propósito: separá-lo em outro arquivo só para
+// satisfazer o fast refresh espalharia o contexto de auth em dois lugares. O
+// custo é recarregar a página inteira ao editar este arquivo em dev.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {

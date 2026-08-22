@@ -1,0 +1,32 @@
+name: quality-gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  # AGENTS.md é canônico e o CLAUDE.md só o importa. Sem este gate a convenção é
+  # texto, e uma invariante sem teste que a cite fica invisível.
+  agent-docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/check-agent-docs.sh
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # `npm run build` já roda tsc, mas como passo separado a falha diz qual dos
+      # dois caiu: erro de tipo ou erro de bundle.
+      - run: npx tsc -b --noEmit
+      - run: npm run lint
+      # A suíte dubla `fetch`: nenhum serviço externo precisa estar de pé.
+      - run: npm test
+      - run: npm run build

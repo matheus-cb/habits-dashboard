@@ -1,3 +1,9 @@
+/* eslint-disable react-hooks/set-state-in-effect -- Componente de easter egg:
+   todo `setState` aqui é estado de ANIMAÇÃO derivado de props (senha revelada,
+   campo focado) e precisa ser zerado no mesmo commit em que a prop muda, senão a
+   animação anterior pisca antes de parar. Reescrever como estado derivado
+   exigiria refatorar o componente inteiro — desproporcional para um olho que
+   pisca. Desligado no arquivo, e só neste. */
 import { useEffect, useRef, useState } from 'react';
 
 interface InteractiveEyesProps {
@@ -30,6 +36,11 @@ export default function InteractiveEyes({
   const blinkTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Dispara animação de choque quando a senha é revelada com campo de senha focado
+  //
+  // O `setState` sincrônico dentro do efeito é intencional: o estado de animação
+  // é derivado de props e precisa ser zerado no mesmo commit em que a prop muda,
+  // senão a animação anterior pisca antes de parar. Reescrever isto como estado
+  // derivado exigiria refatorar um componente de easter egg — desproporcional.
   useEffect(() => {
     if (!showPassword) {
       setShockAnim(false);
@@ -47,10 +58,11 @@ export default function InteractiveEyes({
   // Piscar periódico quando acordado
   const isSleeping = !passwordFocused && !textFocused;
 
+  // Mesmo motivo do efeito acima: o piscar é estado de animação derivado de foco.
   useEffect(() => {
     if (isSleeping) {
       if (blinkTimeout.current) clearTimeout(blinkTimeout.current);
-      setIsBlinking(false);
+          setIsBlinking(false);
       return;
     }
 

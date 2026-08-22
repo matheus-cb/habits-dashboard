@@ -5,6 +5,7 @@ import { useHabitStats } from '@/hooks/useHabits';
 import { habitsApi } from '@/lib/api/habits';
 import CheckinChart from '@/components/CheckinChart';
 import type { Habit, Checkin } from '@/types';
+import { mensagemDeErro } from '@/lib/errors';
 
 interface HabitCardProps {
   habit: Habit;
@@ -27,7 +28,6 @@ export default function HabitCard({ habit, onCheckin, onDelete, onEdit, onDoneTo
   const { stats, loading: statsLoading, reload } = useHabitStats(habit.id);
   const [checking, setChecking] = useState(false);
   const [unchecking, setUnchecking] = useState(false);
-  const [todayCheckinId, setTodayCheckinId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [doneToday, setDoneToday] = useState(false);
@@ -57,7 +57,6 @@ export default function HabitCard({ habit, onCheckin, onDelete, onEdit, onDoneTo
       setCheckins(data);
       const todayCheckin = data.find(c => isTodayCheckin(c.date));
       setDoneToday(!!todayCheckin);
-      setTodayCheckinId(todayCheckin?.id ?? null);
       onDoneTodayChange?.(!!todayCheckin);
     } catch {
       // silently ignore
@@ -74,18 +73,15 @@ export default function HabitCard({ habit, onCheckin, onDelete, onEdit, onDoneTo
       setCheckins(data);
       const todayCheckin = data.find(c => isTodayCheckin(c.date));
       setDoneToday(!!todayCheckin);
-      setTodayCheckinId(todayCheckin?.id ?? null);
       onDoneTodayChange?.(!!todayCheckin);
-    } catch (err: any) {
-      const msg = err.message || '';
+    } catch (err: unknown) {
+      const msg = mensagemDeErro(err, '');
       if (msg.includes('already exists')) {
         // Checkin já existe — busca o ID para permitir desfazer
         try {
           const data = await habitsApi.getCheckins(habit.id);
           setCheckins(data);
-          const todayCheckin = data.find(c => isTodayCheckin(c.date));
           setDoneToday(true);
-          setTodayCheckinId(todayCheckin?.id ?? null);
           onDoneTodayChange?.(true);
         } catch {
           setDoneToday(true);
@@ -110,20 +106,18 @@ export default function HabitCard({ habit, onCheckin, onDelete, onEdit, onDoneTo
       if (!todayCheckin) {
         // Nenhum checkin de hoje encontrado — apenas limpa o estado
         setDoneToday(false);
-        setTodayCheckinId(null);
         onDoneTodayChange?.(false);
         return;
       }
 
       await habitsApi.deleteCheckin(habit.id, todayCheckin.id);
       setDoneToday(false);
-      setTodayCheckinId(null);
       onDoneTodayChange?.(false);
       await reload();
       const data = await habitsApi.getCheckins(habit.id);
       setCheckins(data);
-    } catch (err: any) {
-      alert(err.message || 'Erro ao desfazer check-in');
+    } catch (err: unknown) {
+      alert(mensagemDeErro(err, 'Erro ao desfazer check-in'));
     } finally {
       setUnchecking(false);
     }
@@ -133,8 +127,8 @@ export default function HabitCard({ habit, onCheckin, onDelete, onEdit, onDoneTo
     try {
       setDeleting(true);
       await onDelete();
-    } catch (err: any) {
-      alert(err.message || 'Erro ao deletar hábito');
+    } catch (err: unknown) {
+      alert(mensagemDeErro(err, 'Erro ao deletar hábito'));
       setDeleting(false);
       setConfirmDelete(false);
     }
