@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import type { Habit, Checkin, HabitStats } from '@/types';
+import type { Habit, Checkin, HabitStats, HabitRevision } from '@/types';
 
 export const habitsApi = {
   async list(): Promise<Habit[]> {
@@ -25,6 +25,27 @@ export const habitsApi = {
       method: 'PUT',
       body: JSON.stringify(data),
     });
+    return response.data;
+  },
+
+  /**
+   * O histórico de edições, da mais recente para a mais antiga.
+   *
+   * A ordem vem do servidor e é a informação — a coluna que a produz não sai na
+   * resposta de propósito, para não existir um segundo lugar que decide a
+   * sequência. Não reordene aqui nem na tela.
+   */
+  async getRevisions(id: string): Promise<HabitRevision[]> {
+    const response = await apiClient<{ data: HabitRevision[] }>(`/habits/${id}/revisions`);
+    return response.data;
+  },
+
+  /** Volta o hábito a uma versão anterior. Isto TAMBÉM grava revisão. */
+  async restoreRevision(id: string, revisionId: string): Promise<Habit> {
+    const response = await apiClient<{ data: Habit }>(
+      `/habits/${id}/revisions/${revisionId}/restore`,
+      { method: 'POST' }
+    );
     return response.data;
   },
 

@@ -4,6 +4,8 @@ import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import CalendarPage from './pages/CalendarPage';
+import InsightsPage from './pages/InsightsPage';
+import AssistantPage from './pages/AssistantPage';
 
 function App() {
   const { isAuthenticated, loading } = useAuth();
@@ -32,6 +34,8 @@ function App() {
       <Route path="/" element={<DashboardPage />} />
       <Route path="/analytics" element={<AnalyticsPage />} />
       <Route path="/calendar" element={<CalendarPage />} />
+      <Route path="/insights" element={<InsightsPage />} />
+      <Route path="/assistant" element={<AssistantPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
