@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { habitsApi } from '@/lib/api/habits';
+import { ApiError } from '@/lib/api/client';
 import type { Habit, HabitStats } from '@/types';
+import { mensagemDeErro } from '@/lib/errors';
 
 export function useHabits() {
   const [habits, setHabits] = useState<Habit[]>([]);
@@ -16,8 +18,8 @@ export function useHabits() {
       setLoading(true);
       const data = await habitsApi.list();
       setHabits(data);
-    } catch (err: any) {
-      setError(err.message || 'Erro ao carregar hábitos');
+    } catch (err: unknown) {
+      setError(mensagemDeErro(err, 'Erro ao carregar hábitos'));
     } finally {
       setLoading(false);
     }
@@ -28,8 +30,8 @@ export function useHabits() {
       const newHabit = await habitsApi.create(data);
       setHabits([...habits, newHabit]);
       return newHabit;
-    } catch (err: any) {
-      setError(err.message || 'Erro ao criar hábito');
+    } catch (err: unknown) {
+      setError(mensagemDeErro(err, 'Erro ao criar hábito'));
       throw err;
     }
   }
@@ -39,8 +41,8 @@ export function useHabits() {
       const updated = await habitsApi.update(id, data);
       setHabits(habits.map(h => h.id === id ? updated : h));
       return updated;
-    } catch (err: any) {
-      setError(err.message || 'Erro ao atualizar hábito');
+    } catch (err: unknown) {
+      setError(mensagemDeErro(err, 'Erro ao atualizar hábito'));
       throw err;
     }
   }
@@ -49,8 +51,8 @@ export function useHabits() {
     try {
       await habitsApi.delete(id);
       setHabits(habits.filter(h => h.id !== id));
-    } catch (err: any) {
-      setError(err.message || 'Erro ao deletar hábito');
+    } catch (err: unknown) {
+      setError(mensagemDeErro(err, 'Erro ao deletar hábito'));
       throw err;
     }
   }
@@ -59,8 +61,16 @@ export function useHabits() {
     try {
       await habitsApi.checkin(habitId);
       await loadHabits(); // Reload to update stats
-    } catch (err: any) {
-      setError(err.message || 'Erro ao fazer check-in');
+    } catch (err: unknown) {
+      // INV-22: 409 significa que o check-in de hoje já existe. É o resultado que
+      // a pessoa queria — mostrar erro por isso é punir um duplo clique. O mobile
+      // já tratava assim; o dashboard não, e a mesma ação dava mensagem de erro
+      // em um cliente e sucesso no outro.
+      if (err instanceof ApiError && err.status === 409) {
+        await loadHabits();
+        return;
+      }
+      setError(mensagemDeErro(err, 'Erro ao fazer check-in'));
       throw err;
     }
   }

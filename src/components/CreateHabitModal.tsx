@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { mensagemDeErro } from '@/lib/errors';
 
 interface CreateHabitModalProps {
   onClose: () => void;
@@ -17,8 +18,8 @@ export default function CreateHabitModal({ onClose, onCreate }: CreateHabitModal
       setLoading(true);
       await onCreate({ title, description: description || undefined });
       onClose();
-    } catch (err: any) {
-      alert(err.message || 'Erro ao criar hábito');
+    } catch (err: unknown) {
+      alert(mensagemDeErro(err, 'Erro ao criar hábito'));
     } finally {
       setLoading(false);
     }

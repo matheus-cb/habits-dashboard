@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Habit } from '@/types';
+import { mensagemDeErro } from '@/lib/errors';
 
 interface HabitFormModalProps {
   onClose: () => void;
@@ -26,8 +27,8 @@ export default function HabitFormModal({ onClose, onCreate, onUpdate, initialDat
         await onCreate({ title, description: description || undefined });
       }
       onClose();
-    } catch (err: any) {
-      alert(err.message || `Erro ao ${isEditing ? 'editar' : 'criar'} hábito`);
+    } catch (err: unknown) {
+      alert(mensagemDeErro(err, `Erro ao ${isEditing ? 'editar' : 'criar'} hábito`));
     } finally {
       setLoading(false);
     }
