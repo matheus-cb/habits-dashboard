@@ -19,8 +19,16 @@ export const authApi = {
   },
 
   async getProfile(): Promise<User> {
-    const response = await apiClient<{ data: { user: User } }>('/auth/me');
-    return response.data.user;
+    // `GET /auth/me` devolve o usuário em `data`, NÃO em `data.user`. A versão
+    // anterior lia `data.user`, que é `undefined`, então `loadUser` gravava
+    // undefined e `isAuthenticated` ficava false: **fechar a aba deslogava**, e
+    // o login só funcionava porque `POST /auth/login` devolve `{accessToken, user}`.
+    //
+    // Nenhum teste pegou porque o dublê de `fetch` foi escrito conforme a
+    // expectativa deste arquivo, e não conforme a resposta da API. O contrato
+    // agora está fixado por `tests/contrato-api.test.ts`, que usa a forma real.
+    const response = await apiClient<{ data: User }>('/auth/me');
+    return response.data;
   },
 
   saveToken(token: string, remember = true) {
