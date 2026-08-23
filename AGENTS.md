@@ -48,6 +48,8 @@ as exige como as próprias — foi por elas terem ficado de fora que apagar o te
 | **INV-18** | A IA nunca executa: só o confirm aplica | o confirm manda **só** o token |
 | **INV-28** | Escrita do assistente é marcada na origem | o histórico rotula "pelo assistente" |
 | **INV-31** | Toda edição grava a versão anterior | o modal de histórico lista e restaura |
+| **INV-34** | Escrita do assistente **para** e vira proposta | `ActionCard` só decide; não aplica |
+| **INV-15** | Sem chave o app segue íntegro | o chat explica em vez de aceitar e falhar |
 
 ### Herdadas da API — contexto, não cobertura
 
@@ -78,6 +80,17 @@ confirm. Então `useInsights` recarrega tudo depois de aplicar em vez de mudar o
 estado local: uma tela otimista mostraria um agendamento que o servidor pode ter
 recusado. Recusar tem o mesmo peso visual de aceitar — interface em que aceitar é
 fácil e recusar é escondido não pede decisão, coleta confirmação.
+
+**O chat tem TRÊS estados, não dois.** Disponível, indisponível por motivo
+declarado, e "não sei" — porque `/assistant/status` não respondeu. O terceiro
+também bloqueia o envio: antes de separá-lo, `status` ficava `null`, `indisponivel`
+dava `false`, e a pessoa digitava para falhar no envio. A tela fingia saber.
+
+**O parse do SSE acumula num buffer.** Um `chunk` da rede não respeita fronteira de
+evento — `{"tipo":"tex` chega separado de `to"}`. `JSON.parse` por chunk funciona
+enquanto cada evento couber num pacote e quebra com mensagem longa, que é justo
+quando o assistente é útil. `tests/assistente-stream.test.ts` fixa os dois lados:
+evento partido entre pedaços, e vários eventos no mesmo pedaço.
 
 **Modal guarda ID, não objeto.** `HabitHistoryModal` recebe o hábito derivado da
 lista por id. Guardar o objeto era um retrato: depois de restaurar uma versão,
@@ -114,10 +127,13 @@ Registrada aqui para não ser confundida com descuido:
 - **Sem teste de componente.** A suíte cobre `apiClient`, `AuthContext` e
   `useHabits`, que é o caminho crítico de autenticação e check-in. Páginas e
   componentes visuais não têm teste.
-- **Sem teste de renderização das telas novas.** `tests/contrato-insights.test.ts` e
-  `tests/contrato-historico.test.ts` fixam os contratos com a API; `InsightsPage`,
-  `ProposalCard` e `HabitHistoryModal` não têm teste de componente, como o resto
-  das páginas.
+- **Sem teste de renderização das telas novas.** Os três `tests/contrato-*.test.ts`
+  e `tests/assistente-stream.test.ts` fixam os contratos e o parse do stream;
+  `InsightsPage`, `AssistantPage`, `ProposalCard`, `ActionCard` e
+  `HabitHistoryModal` não têm teste de componente, como o resto das páginas.
+- **Streaming por bloco, não token a token.** O servidor emite o texto inteiro
+  quando a volta do modelo termina. A API suporta stream de verdade; ligá-lo é
+  trabalho seguinte, em `habits-api`.
 
 ## Definição de pronto
 

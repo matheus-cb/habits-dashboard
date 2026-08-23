@@ -164,3 +164,59 @@ export interface HabitRevision {
   replacedAt: string;
   changedVia: 'user' | 'assistant';
 }
+
+/* ── O assistente conversacional ──────────────────────────────────────────── */
+
+export interface AssistantStatus {
+  disponivel: boolean;
+  /** Por que está indisponível. `null` quando está. */
+  motivo: string | null;
+  orcamento: { gastoHoje: number; teto: number; restante: number; excedido: boolean };
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AssistantAction {
+  id: string;
+  metodo: string;
+  path: string;
+  corpo: unknown;
+  /** O que isto muda, em português. É o texto que a pessoa lê para decidir. */
+  resumo: string;
+  status: 'pending' | 'approved' | 'rejected' | 'failed' | 'expired';
+  expiresAt: string;
+}
+
+export interface AssistantMessage {
+  id: string;
+  papel: 'user' | 'assistant' | 'ferramenta';
+  texto: string;
+  ferramentas?: { nome: string; motivo: string }[];
+}
+
+export interface ConversationDetail {
+  id: string;
+  title: string;
+  mensagens: AssistantMessage[];
+  acoes: AssistantAction[];
+}
+
+/**
+ * Os eventos do stream.
+ *
+ * `acao` é o que muda o desenho: quando ele chega, o assistente **parou** e nada
+ * foi escrito. O `fim` que o segue tem `motivo: 'aguardando_aprovacao'`.
+ */
+export type AssistantEvent =
+  | { tipo: 'inicio'; conversationId: string }
+  | { tipo: 'texto'; delta: string }
+  | { tipo: 'ferramenta'; nome: string; resumo: string }
+  | { tipo: 'resultado'; nome: string; linhas?: number; erro?: string }
+  | { tipo: 'acao'; acao: AssistantAction }
+  | { tipo: 'fim'; motivo: 'completo' | 'aguardando_aprovacao' | 'teto_de_voltas' }
+  | { tipo: 'erro'; mensagem: string };
