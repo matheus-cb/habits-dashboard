@@ -45,7 +45,7 @@ describe('INV-21 — a sessão cai quando a API recusa a credencial', () => {
       vi.fn().mockResolvedValue({
         status: 200,
         ok: true,
-        json: async () => ({ data: { user: USUARIO } }),
+        json: async () => ({ data: USUARIO }),
       })
     );
 
@@ -66,7 +66,7 @@ describe('INV-21 — a sessão cai quando a API recusa a credencial', () => {
       vi.fn().mockResolvedValue({
         status: 200,
         ok: true,
-        json: async () => ({ data: { user: USUARIO } }),
+        json: async () => ({ data: USUARIO }),
       })
     );
 
@@ -107,7 +107,7 @@ describe('INV-21 — a sessão cai quando a API recusa a credencial', () => {
       vi.fn().mockResolvedValue({
         status: 200,
         ok: true,
-        json: async () => ({ data: { user: USUARIO } }),
+        json: async () => ({ data: USUARIO }),
       })
     );
 
