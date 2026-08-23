@@ -43,6 +43,11 @@ as exige como as próprias — foi por elas terem ficado de fora que apagar o te
 | # | Regra da API | O que se verifica aqui |
 |---|---|---|
 | **INV-11** | Senha nunca sai do service para a resposta | a senha não vai para storage nenhum |
+| **INV-13** | Todo número nasce do cálculo determinístico | a tela lê números do `report`, nunca do texto |
+| **INV-15** | `source` declara quem redigiu | o rótulo de origem é renderizado sempre |
+| **INV-18** | A IA nunca executa: só o confirm aplica | o confirm manda **só** o token |
+| **INV-28** | Escrita do assistente é marcada na origem | o histórico rotula "pelo assistente" |
+| **INV-31** | Toda edição grava a versão anterior | o modal de histórico lista e restaura |
 
 ### Herdadas da API — contexto, não cobertura
 
@@ -66,6 +71,18 @@ faria a sessão nova ser ignorada.
 mostrar mensagem na tela. Se o aviso de sessão viesse depois do `throw`, a pessoa
 continuaria numa tela autenticada com credencial que o servidor já recusou.
 `403` não derruba nada: é "sem acesso a este recurso", não "credencial inválida".
+
+**A tela de insights não aplica nada sozinha.** A proposta de reagendamento é
+sugestão, não autorização (INV-19), e o servidor revalida dono, hábito e dias no
+confirm. Então `useInsights` recarrega tudo depois de aplicar em vez de mudar o
+estado local: uma tela otimista mostraria um agendamento que o servidor pode ter
+recusado. Recusar tem o mesmo peso visual de aceitar — interface em que aceitar é
+fácil e recusar é escondido não pede decisão, coleta confirmação.
+
+**Modal guarda ID, não objeto.** `HabitHistoryModal` recebe o hábito derivado da
+lista por id. Guardar o objeto era um retrato: depois de restaurar uma versão,
+`loadHabits` atualizava a lista e o cabeçalho do modal continuava mostrando o
+título antigo — a tela exibindo um estado que o servidor já não tinha.
 
 **Zerar `user` é o redirecionamento.** O `App` renderiza a `LoginPage` para
 qualquer rota quando não há usuário. Não há chamada de navegação no handler de
@@ -97,8 +114,10 @@ Registrada aqui para não ser confundida com descuido:
 - **Sem teste de componente.** A suíte cobre `apiClient`, `AuthContext` e
   `useHabits`, que é o caminho crítico de autenticação e check-in. Páginas e
   componentes visuais não têm teste.
-- **A camada de insights da API não é consumida aqui.** `GET /insights/adherence`
-  e as propostas de reagendamento existem na API e ainda não têm tela.
+- **Sem teste de renderização das telas novas.** `tests/contrato-insights.test.ts` e
+  `tests/contrato-historico.test.ts` fixam os contratos com a API; `InsightsPage`,
+  `ProposalCard` e `HabitHistoryModal` não têm teste de componente, como o resto
+  das páginas.
 
 ## Definição de pronto
 

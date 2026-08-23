@@ -4,13 +4,20 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useHabits } from '@/hooks/useHabits';
 import HabitCard from '@/components/HabitCard';
 import HabitFormModal from '@/components/HabitFormModal';
+import HabitHistoryModal from '@/components/HabitHistoryModal';
 import type { Habit } from '@/types';
 
 export default function DashboardPage() {
   const { user, logout } = useAuth();
-  const { habits, loading, createHabit, updateHabit, deleteHabit, checkin } = useHabits();
+  const { habits, loading, loadHabits, createHabit, updateHabit, deleteHabit, checkin } = useHabits();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
+  // Guarda o ID, e não o objeto. Guardar o objeto era um RETRATO: depois de
+  // restaurar uma versão, `loadHabits` atualizava a lista e o modal continuava
+  // exibindo o título antigo no cabeçalho — a tela mostrando um estado que o
+  // servidor já não tinha, que é o defeito que `useInsights` evita recarregando.
+  const [historyHabitId, setHistoryHabitId] = useState<string | null>(null);
+  const historyHabit = habits.find((h) => h.id === historyHabitId) ?? null;
   const [doneTodayMap, setDoneTodayMap] = useState<Record<string, boolean>>({});
   const [currentStreakMap, setCurrentStreakMap] = useState<Record<string, number>>({});
   const [completionRateMap, setCompletionRateMap] = useState<Record<string, number>>({});
@@ -75,6 +82,12 @@ export default function DashboardPage() {
                 className="text-gray-600 hover:text-purple-700 text-sm font-medium px-4 py-2 rounded-lg hover:bg-purple-50 transition-colors"
               >
                 Análises 📊
+              </Link>
+              <Link
+                to="/insights"
+                className="text-gray-600 hover:text-purple-700 text-sm font-medium px-4 py-2 rounded-lg hover:bg-purple-50 transition-colors"
+              >
+                Insights ✨
               </Link>
               <button
                 onClick={logout}
@@ -143,6 +156,7 @@ export default function DashboardPage() {
                 onCheckin={() => checkin(habit.id)}
                 onDelete={() => deleteHabit(habit.id)}
                 onEdit={() => setEditingHabit(habit)}
+                onHistory={() => setHistoryHabitId(habit.id)}
                 onDoneTodayChange={(done) => handleDoneTodayChange(habit.id, done)}
                 onStatsLoaded={(stats) => handleStatsLoaded(habit.id, stats)}
               />
@@ -166,6 +180,16 @@ export default function DashboardPage() {
           onCreate={handleCreateHabit}
           onUpdate={handleUpdateHabit}
           initialData={editingHabit}
+        />
+      )}
+
+      {/* Histórico de edições. Recarrega a lista ao restaurar, porque a versão
+          restaurada muda o hábito que o card mostra. */}
+      {historyHabit && (
+        <HabitHistoryModal
+          habit={historyHabit}
+          onClose={() => setHistoryHabitId(null)}
+          onRestored={() => void loadHabits()}
         />
       )}
     </div>

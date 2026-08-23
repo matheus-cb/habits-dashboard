@@ -12,6 +12,7 @@ interface HabitCardProps {
   onCheckin: () => Promise<void>;
   onDelete: () => Promise<void>;
   onEdit: () => void;
+  onHistory: () => void;
   onDoneTodayChange?: (done: boolean) => void;
   onStatsLoaded?: (stats: { bestStreak: number; currentStreak: number; completionRate: number }) => void;
 }
@@ -24,7 +25,7 @@ function isTodayCheckin(dateStr: string): boolean {
 
 const DESCRIPTION_LIMIT = 80;
 
-export default function HabitCard({ habit, onCheckin, onDelete, onEdit, onDoneTodayChange, onStatsLoaded }: HabitCardProps) {
+export default function HabitCard({ habit, onCheckin, onDelete, onEdit, onHistory, onDoneTodayChange, onStatsLoaded }: HabitCardProps) {
   const { stats, loading: statsLoading, reload } = useHabitStats(habit.id);
   const [checking, setChecking] = useState(false);
   const [unchecking, setUnchecking] = useState(false);
@@ -178,6 +179,18 @@ export default function HabitCard({ habit, onCheckin, onDelete, onEdit, onDoneTo
             )}
           </div>
           <div className="flex items-center gap-1 ml-2 shrink-0">
+            {/* Ao lado do editar de propósito: a reversibilidade tem de ser
+                visível de onde a edição parte. Uma garantia que a pessoa só
+                descobre depois de precisar dela não muda a decisão dela. */}
+            <button
+              onClick={onHistory}
+              className="text-gray-400 hover:text-purple-500 transition-colors p-1"
+              title="Histórico de edições — dá para voltar a uma versão anterior"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </button>
             <button
               onClick={onEdit}
               className="text-gray-400 hover:text-purple-500 transition-colors p-1"
