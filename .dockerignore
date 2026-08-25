@@ -1,0 +1,15 @@
+# O que NÃO entra no contexto do build.
+#
+# `node_modules` é o item que importa: sem esta linha o contexto carrega centenas
+# de megabytes que o `npm ci` vai recriar de todo modo, e pior — módulos
+# compilados na máquina de quem construiu podem sobrescrever os do `npm ci` se a
+# ordem dos COPY mudar.
+node_modules
+dist
+coverage
+.git
+.github
+.env
+.env.*
+!.env.example
+*.log
