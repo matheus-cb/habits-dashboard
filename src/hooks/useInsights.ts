@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { insightsApi } from '@/lib/api/insights';
+import { dataRefresh } from '@/lib/data-refresh';
 import type { AdherenceInsights, RescheduleProposal } from '@/types';
 
 export interface InsightsData {
@@ -85,6 +86,7 @@ export function useInsights(): InsightsData {
 
   useEffect(() => {
     void refresh();
+    return dataRefresh.subscribe(() => void refresh());
   }, [refresh]);
 
   return { insights, proposals, loading, error, applying, refresh, confirm };

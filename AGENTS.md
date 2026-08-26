@@ -33,6 +33,8 @@ Cada uma tem teste em `tests/` que cita o número no nome, e o gate exige isso.
 | **INV-20** | O token vive em **exatamente um** storage por vez: gravar em um remove do outro | `src/lib/api/auth.ts` → `saveToken` |
 | **INV-21** | **401** derruba a sessão e leva ao login; **403** e **409** não | `src/lib/api/client.ts` + `src/lib/api/session.ts` |
 | **INV-22** | **409** no check-in é duplicata, não erro para o usuário — e a lista é recarregada | `src/hooks/useHabits.ts` → `checkin` |
+| **INV-43** | A conversa ativa do assistente fica **acima das rotas** e seu ID vive no `sessionStorage` **por usuário**; “Nova” remove esse ID | `src/contexts/AssistantContext.tsx` + `src/lib/assistant-session.ts` |
+| **INV-44** | Escrita aprovada no painel global **invalida a rota montada**; recusa e falha não anunciam mudança | `src/lib/data-refresh.ts` + `src/hooks/useAssistant.ts` |
 
 ### Herdadas com faceta local — também verificadas aqui
 
@@ -97,6 +99,15 @@ lista por id. Guardar o objeto era um retrato: depois de restaurar uma versão,
 `loadHabits` atualizava a lista e o cabeçalho do modal continuava mostrando o
 título antigo — a tela exibindo um estado que o servidor já não tinha.
 
+**O painel guarda ID, não a conversa.** O servidor já persiste mensagens e ações
+por usuário. O dashboard guarda no `sessionStorage` só o ID da conversa ativa,
+sob chave por usuário, e relê o histórico da API. O provider acima das rotas
+mantém o painel aberto na navegação sem criar outra fonte de verdade.
+
+**Painel global exige invalidação global.** A rota continua montada atrás dele.
+Uma ação aprovada anuncia a invalidação e o hook visível relê sua fonte; recusa
+ou falha não disparam refresh. O evento não leva dados nem cria outro cache.
+
 **Zerar `user` é o redirecionamento.** O `App` renderiza a `LoginPage` para
 qualquer rota quando não há usuário. Não há chamada de navegação no handler de
 401 de propósito — duas fontes de verdade para "está logado?" divergiriam.
@@ -124,13 +135,9 @@ Registrada aqui para não ser confundida com descuido:
   `useHabits.ts`. Incluir as dependências que faltam nesses efeitos causa laço de
   renderização; consertar exige reescrever o fluxo de carregamento do cartão. O
   lint **não** roda com `--max-warnings=0` por causa disso — e é a única razão.
-- **Sem teste de componente.** A suíte cobre `apiClient`, `AuthContext` e
-  `useHabits`, que é o caminho crítico de autenticação e check-in. Páginas e
-  componentes visuais não têm teste.
-- **Sem teste de renderização das telas novas.** Os três `tests/contrato-*.test.ts`
-  e `tests/assistente-stream.test.ts` fixam os contratos e o parse do stream;
-  `InsightsPage`, `AssistantPage`, `ProposalCard`, `ActionCard` e
-  `HabitHistoryModal` não têm teste de componente, como o resto das páginas.
+- **Cobertura visual parcial.** O provider/painel global do assistente tem teste de
+  componente; `InsightsPage`, `ProposalCard`, `ActionCard` e `HabitHistoryModal`
+  ainda dependem dos testes de contrato e não têm teste próprio de renderização.
 - **Streaming por bloco, não token a token.** O servidor emite o texto inteiro
   quando a volta do modelo termina. A API suporta stream de verdade; ligá-lo é
   trabalho seguinte, em `habits-api`.

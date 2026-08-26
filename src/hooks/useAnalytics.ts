@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { habitsApi } from '@/lib/api/habits';
+import { dataRefresh } from '@/lib/data-refresh';
 import type { Habit, HabitStats, Checkin } from '@/types';
 
 export interface AnalyticsData {
@@ -18,11 +19,7 @@ export function useAnalytics(): AnalyticsData {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadAnalytics();
-  }, []);
-
-  async function loadAnalytics() {
+  const loadAnalytics = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -61,7 +58,12 @@ export function useAnalytics(): AnalyticsData {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    void loadAnalytics();
+    return dataRefresh.subscribe(() => void loadAnalytics());
+  }, [loadAnalytics]);
 
   return { habits, statsMap, checkinsMap, loading, error, refresh: loadAnalytics };
 }

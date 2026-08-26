@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAssistantUi } from '@/contexts/AssistantContext';
 import { useHabits } from '@/hooks/useHabits';
 import HabitCard from '@/components/HabitCard';
 import HabitFormModal from '@/components/HabitFormModal';
@@ -9,6 +10,7 @@ import type { Habit } from '@/types';
 
 export default function DashboardPage() {
   const { user, logout } = useAuth();
+  const { abrir: abrirAssistente } = useAssistantUi();
   const { habits, loading, loadHabits, createHabit, updateHabit, deleteHabit, checkin } = useHabits();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
@@ -89,12 +91,13 @@ export default function DashboardPage() {
               >
                 Insights ✨
               </Link>
-              <Link
-                to="/assistant"
+              <button
+                type="button"
+                onClick={abrirAssistente}
                 className="text-gray-600 hover:text-purple-700 text-sm font-medium px-4 py-2 rounded-lg hover:bg-purple-50 transition-colors"
               >
                 Assistente 💬
-              </Link>
+              </button>
               <button
                 onClick={logout}
                 className="text-gray-600 hover:text-gray-900 text-sm font-medium px-4 py-2 rounded-lg hover:bg-gray-100"

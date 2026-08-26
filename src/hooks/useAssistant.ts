@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { assistantApi } from '@/lib/api/assistant';
+import { assistantSession } from '@/lib/assistant-session';
+import { dataRefresh } from '@/lib/data-refresh';
 import type {
   AssistantAction,
   AssistantEvent,
@@ -62,7 +64,7 @@ export interface EstadoDoAssistente {
  * depois disso o stream de retomada abre. Juntar as duas faria a pessoa esperar o
  * assistente terminar para descobrir se a ação funcionou.
  */
-export function useAssistant(): EstadoDoAssistente {
+export function useAssistant(ownerId: string): EstadoDoAssistente {
   const [status, setStatus] = useState<AssistantStatus | null>(null);
   const [falhaDeStatus, setFalhaDeStatus] = useState<string | null>(null);
   const [conversas, setConversas] = useState<ConversationSummary[]>([]);
@@ -73,20 +75,55 @@ export function useAssistant(): EstadoDoAssistente {
   const abortar = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    let ativo = true;
+    setConversaAtual(null);
+    setLinhas([]);
+    setErro(null);
+
     void assistantApi
       .status()
       .then((dados) => {
+        if (!ativo) return;
         setStatus(dados);
         setFalhaDeStatus(null);
       })
       .catch((e: unknown) => {
+        if (!ativo) return;
         setStatus(null);
         setFalhaDeStatus(
           e instanceof Error ? e.message : 'Não foi possível falar com o servidor.'
         );
       });
-    void assistantApi.conversas().then(setConversas).catch(() => undefined);
-  }, []);
+    void assistantApi
+      .conversas()
+      .then((dados) => {
+        if (ativo) setConversas(dados);
+      })
+      .catch(() => undefined);
+
+    const conversationId = assistantSession.load(ownerId);
+    if (conversationId) {
+      void assistantApi
+        .conversa(conversationId)
+        .then((detalhe) => {
+          if (!ativo) return;
+          setConversaAtual(detalhe.id);
+          setLinhas(linhasDoHistorico(detalhe));
+        })
+        .catch((erro: unknown) => {
+          // Só apaga uma referência que o servidor declarou inexistente ou
+          // inacessível. Falha transitória de rede mantém o ID para tentar de
+          // novo depois; persistência que some quando a VPS oscila não persiste.
+          const status = (erro as { status?: number } | undefined)?.status;
+          if (status === 403 || status === 404) assistantSession.clear(ownerId);
+        });
+    }
+
+    return () => {
+      ativo = false;
+      abortar.current?.abort();
+    };
+  }, [ownerId]);
 
   const consumir = useCallback((evento: AssistantEvent) => {
     setLinhas((atuais) => {
@@ -137,8 +174,11 @@ export function useAssistant(): EstadoDoAssistente {
       }
     });
 
-    if (evento.tipo === 'inicio') setConversaAtual(evento.conversationId);
-  }, []);
+    if (evento.tipo === 'inicio') {
+      setConversaAtual(evento.conversationId);
+      assistantSession.save(ownerId, evento.conversationId);
+    }
+  }, [ownerId]);
 
   const enviar = useCallback(
     async (mensagem: string) => {
@@ -193,6 +233,11 @@ export function useAssistant(): EstadoDoAssistente {
           setErro('A ação foi aprovada e falhou ao executar. Nada foi alterado.');
         }
 
+        // O painel fica aberto sobre a rota atual. Quando uma escrita termina,
+        // essa rota não remonta como acontecia com a antiga `/assistant`, então
+        // precisa reler seus dados em vez de continuar exibindo o retrato velho.
+        if (decisao.status === 'approved') dataRefresh.invalidate();
+
         setPensando(true);
         const controlador = new AbortController();
         abortar.current = controlador;
@@ -210,10 +255,11 @@ export function useAssistant(): EstadoDoAssistente {
 
   const novaConversa = useCallback(() => {
     abortar.current?.abort();
+    assistantSession.clear(ownerId);
     setConversaAtual(null);
     setLinhas([]);
     setErro(null);
-  }, []);
+  }, [ownerId]);
 
   const abrirConversa = useCallback(async (id: string) => {
     abortar.current?.abort();
@@ -221,22 +267,12 @@ export function useAssistant(): EstadoDoAssistente {
     try {
       const detalhe = await assistantApi.conversa(id);
       setConversaAtual(detalhe.id);
-
-      // Reconstrói as linhas do histórico. As ações entram na ordem em que
-      // aparecem, e as pendentes continuam decidíveis — recarregar a página não
-      // deve perder uma aprovação em aberto.
-      const doHistorico: LinhaDaConversa[] = detalhe.mensagens
-        .filter((m) => m.papel !== 'ferramenta' && m.texto.length > 0)
-        .map((m) => ({ tipo: 'mensagem' as const, dados: m }));
-
-      setLinhas([
-        ...doHistorico,
-        ...detalhe.acoes.map((acao) => ({ tipo: 'acao' as const, dados: acao })),
-      ]);
+      assistantSession.save(ownerId, detalhe.id);
+      setLinhas(linhasDoHistorico(detalhe));
     } catch (e: unknown) {
       setErro(e instanceof Error ? e.message : 'Não foi possível abrir a conversa.');
     }
-  }, []);
+  }, [ownerId]);
 
   const cancelar = useCallback(() => {
     abortar.current?.abort();
@@ -257,4 +293,21 @@ export function useAssistant(): EstadoDoAssistente {
     abrirConversa,
     cancelar,
   };
+}
+
+/**
+ * Reconstrói o histórico devolvido pelo servidor. Ações pendentes permanecem
+ * decidíveis depois de navegar ou recarregar; o navegador guarda só o ID.
+ */
+function linhasDoHistorico(
+  detalhe: Awaited<ReturnType<typeof assistantApi.conversa>>
+): LinhaDaConversa[] {
+  const mensagens: LinhaDaConversa[] = detalhe.mensagens
+    .filter((mensagem) => mensagem.papel !== 'ferramenta' && mensagem.texto.length > 0)
+    .map((mensagem) => ({ tipo: 'mensagem', dados: mensagem }));
+
+  return [
+    ...mensagens,
+    ...detalhe.acoes.map((acao): LinhaDaConversa => ({ tipo: 'acao', dados: acao })),
+  ];
 }

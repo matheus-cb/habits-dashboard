@@ -1,14 +1,52 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext';
+import { AssistantProvider, useAssistantUi } from './contexts/AssistantContext';
+import AssistantDock from './components/AssistantDock';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import CalendarPage from './pages/CalendarPage';
 import InsightsPage from './pages/InsightsPage';
-import AssistantPage from './pages/AssistantPage';
+
+function LegacyAssistantRoute() {
+  const { abrir } = useAssistantUi();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    abrir();
+    navigate('/', { replace: true });
+  }, [abrir, navigate]);
+
+  return null;
+}
+
+function AuthenticatedApp() {
+  const { aberto } = useAssistantUi();
+
+  return (
+    <>
+      <div
+        className={`min-h-screen transition-[padding] duration-300 ${
+          aberto ? 'xl:pr-[420px]' : ''
+        }`}
+      >
+        <Routes>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/insights" element={<InsightsPage />} />
+          <Route path="/assistant" element={<LegacyAssistantRoute />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </div>
+      <AssistantDock />
+    </>
+  );
+}
 
 function App() {
-  const { isAuthenticated, loading } = useAuth();
+  const { user, isAuthenticated, loading } = useAuth();
 
   if (loading) {
     return (
@@ -30,14 +68,9 @@ function App() {
   }
 
   return (
-    <Routes>
-      <Route path="/" element={<DashboardPage />} />
-      <Route path="/analytics" element={<AnalyticsPage />} />
-      <Route path="/calendar" element={<CalendarPage />} />
-      <Route path="/insights" element={<InsightsPage />} />
-      <Route path="/assistant" element={<AssistantPage />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <AssistantProvider ownerId={user!.id}>
+      <AuthenticatedApp />
+    </AssistantProvider>
   );
 }
 

@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { habitsApi } from '@/lib/api/habits';
 import { ApiError } from '@/lib/api/client';
+import { dataRefresh } from '@/lib/data-refresh';
 import type { Habit, HabitStats } from '@/types';
 import { mensagemDeErro } from '@/lib/errors';
 
@@ -9,11 +10,7 @@ export function useHabits() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadHabits();
-  }, []);
-
-  async function loadHabits() {
+  const loadHabits = useCallback(async () => {
     try {
       setLoading(true);
       const data = await habitsApi.list();
@@ -23,7 +20,12 @@ export function useHabits() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    void loadHabits();
+    return dataRefresh.subscribe(() => void loadHabits());
+  }, [loadHabits]);
 
   async function createHabit(data: { title: string; description?: string }) {
     try {
@@ -95,6 +97,7 @@ export function useHabitStats(habitId: string | null) {
     if (habitId) {
       loadStats();
     }
+    return dataRefresh.subscribe(() => void loadStats());
   }, [habitId]);
 
   async function loadStats() {
